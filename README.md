@@ -1,10 +1,10 @@
-# Shipboard, Episode 2: SQLite and Drizzle
+# Shipboard, Episode 3: forms that write
 
-This is the app as it stands at the end of Episode 2. The board now comes from a SQLite database through Drizzle. Migration `0000_boards` creates workspaces, boards, columns, cards and labels. The board loads in a fixed number of queries, however many cards it has.
+This is the app as it stands at the end of Episode 3. Create boards from a template, add, edit and delete cards, edit columns (name, colour, done, WIP limit), delete a column (choosing where its cards go), and labels. Validation runs on the server; forms show errors and a busy state.
 
 ```bash
 npm install
-npm run seed                # one workspace with one board
+npm run seed
 npm run dev                 # http://localhost:3000/workspaces
 ```
 

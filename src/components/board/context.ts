@@ -11,6 +11,7 @@ export type BoardContextValue = {
   board: Store<Board>;
   /** The cards in a column, in order. */
   cardsIn: (columnId: string) => Card[];
+  openCard: (cardId: string) => void;
 };
 
 export const BoardContext = createContext<BoardContextValue>();

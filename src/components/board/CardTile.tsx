@@ -9,7 +9,7 @@ export default function CardTile(props: { card: Card }) {
 
   return (
     <li class="card-tile" data-card-id={props.card.id}>
-      <div class="card-open">
+      <button type="button" class="card-open" onClick={() => ctx.openCard(props.card.id)}>
         <Show when={labels().length}>
           <span class="chips">
             <For each={labels()}>{(l) => <span class="chip" style={{ background: l.color }}>{l.name}</span>}</For>
@@ -21,7 +21,7 @@ export default function CardTile(props: { card: Card }) {
             <span class={{ due: true, overdue: overdue() }}>{overdue() ? 'Overdue · ' : 'Due '}{props.card.dueDate}</span>
           </Show>
         </span>
-      </div>
+      </button>
     </li>
   );
 }
