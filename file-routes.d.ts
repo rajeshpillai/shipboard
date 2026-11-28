@@ -53,6 +53,12 @@ declare module "virtual:file-routes" {
       $$route?: undefined;
     },
     {
+      path: "/invite/:token";
+      page: true;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/invite/[token]"), Extract<"default", keyof typeof import("./src/routes/invite/[token]")>>>;
+      $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/invite/[token]"), Extract<"route", keyof typeof import("./src/routes/invite/[token]")>>>;
+    },
+    {
       path: "/login";
       page: true;
       $component: FileRouteLazyRef<Pick<typeof import("./src/routes/login"), Extract<"default", keyof typeof import("./src/routes/login")>>>;
@@ -127,6 +133,14 @@ declare module "virtual:file-routes" {
       page: true;
       $component: FileRouteLazyRef<Pick<typeof import("./src/routes/workspaces/index"), Extract<"default", keyof typeof import("./src/routes/workspaces/index")>>>;
       $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/workspaces/index"), Extract<"route", keyof typeof import("./src/routes/workspaces/index")>>>;
+      children?: undefined;
+    },
+    {
+      path: "/invite/:token";
+      id: "/invite/:token";
+      page: true;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/invite/[token]"), Extract<"default", keyof typeof import("./src/routes/invite/[token]")>>>;
+      $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/invite/[token]"), Extract<"route", keyof typeof import("./src/routes/invite/[token]")>>>;
       children?: undefined;
     },
     {

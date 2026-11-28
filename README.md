@@ -1,11 +1,11 @@
-# Shipboard, Episode 4: accounts
+# Shipboard, Episode 5: teams and roles
 
-This is the app as it stands at the end of Episode 4. Sign up, log in and log out. Passwords are hashed with argon2id, sessions live in the database (migration `0001_accounts`), and every page and server function needs a login. Repeated wrong passwords are slowed down.
+This is the app as it stands at the end of Episode 5. Workspaces with invite links and roles (owner, member, viewer), checked in every server function (migration `0002_teams`). Cards get an assignee and comments; viewers see the board read-only.
 
 ```bash
 npm install
 cp .env.example .env        # put a secret in SESSION_SECRET: openssl rand -base64 32
-npm run seed                # log in as asha@example.com / shipboard-demo
+npm run seed                # asha (owner), bilal and chen (members), divya (viewer); password shipboard-demo
 npm run dev
 ```
 

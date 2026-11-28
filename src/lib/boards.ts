@@ -1,17 +1,24 @@
 // The board, and every change you can make to it.
-// Each one checks that you're logged in and that the thing exists.
+// Each write checks your role first.
 import { formAction, query } from '@solidjs/router';
 import { and, asc, desc, eq } from 'drizzle-orm';
 import { db } from '../server/db';
 import { newId } from '../server/crypto';
-import { Forbidden, requireBoard, requireCard, requireColumn } from '../server/access';
+import {
+  Forbidden,
+  requireBoardRole,
+  requireCardRole,
+  requireColumnRole,
+  roleIn,
+} from '../server/access';
 import { loadBoard } from '../server/board-data';
-import { cardLabels, cards, columns, labels } from '../server/schema';
+import { cardLabels, cards, columns, comments, labels, users } from '../server/schema';
 import { between } from './position';
 import {
   CardTitle,
   Color,
   ColumnName,
+  CommentBody,
   Description,
   DueDate,
   LabelName,
@@ -24,17 +31,30 @@ import {
 
 export const getBoard = query(async (boardId: string) => {
   'use server';
-  await requireBoard(boardId);
-  return loadBoard(boardId);
+  const { role } = await requireBoardRole(boardId, 'viewer');
+  return loadBoard(boardId, role);
 }, 'board');
 
 export const getCard = query(async (cardId: string) => {
   'use server';
-  const { card } = await requireCard(cardId);
+  const { card } = await requireCardRole(cardId, 'viewer');
+  const thread = db
+    .select({
+      id: comments.id,
+      body: comments.body,
+      createdAt: comments.createdAt,
+      author: users.name,
+    })
+    .from(comments)
+    .innerJoin(users, eq(users.id, comments.userId))
+    .where(eq(comments.cardId, cardId))
+    .orderBy(asc(comments.createdAt))
+    .all();
   return {
     ...card,
     createdAt: card.createdAt.getTime(),
     updatedAt: card.updatedAt.getTime(),
+    comments: thread.map((c) => ({ ...c, createdAt: c.createdAt.getTime() })),
   };
 }, 'card');
 
@@ -54,7 +74,7 @@ function lastCardPosition(columnId: string) {
 
 export const createCard = formAction(async (columnId: string, form: FormData) => {
   'use server';
-  const { board } = await requireColumn(columnId);
+  const { board } = await requireColumnRole(columnId, 'member');
   const title = check(CardTitle, field(form, 'title'));
   db.insert(cards)
     .values({
@@ -72,12 +92,17 @@ export type SaveResult = { ok: true } | { ok: false; error: string };
 export const updateCard = formAction(
   async (cardId: string, form: FormData): Promise<SaveResult> => {
     'use server';
-    await requireCard(cardId);
+    const { board } = await requireCardRole(cardId, 'member');
+    const assigneeId = field(form, 'assigneeId') || null;
+    if (assigneeId && !roleIn(board.workspaceId, assigneeId)) {
+      throw new Forbidden('That person is not in this workspace.');
+    }
     const dueDate = check(DueDate, field(form, 'dueDate'));
     db.update(cards)
       .set({
         title: check(CardTitle, field(form, 'title')),
         description: check(Description, field(form, 'description')),
+        assigneeId,
         dueDate: dueDate || null,
         updatedAt: new Date(),
       })
@@ -89,7 +114,7 @@ export const updateCard = formAction(
 
 export const deleteCard = formAction(async (cardId: string) => {
   'use server';
-  await requireCard(cardId);
+  await requireCardRole(cardId, 'member');
   db.delete(cards).where(eq(cards.id, cardId)).run();
 });
 
@@ -97,7 +122,7 @@ export const deleteCard = formAction(async (cardId: string) => {
 
 export const toggleLabel = formAction(async (cardId: string, labelId: string) => {
   'use server';
-  const { board } = await requireCard(cardId);
+  const { board } = await requireCardRole(cardId, 'member');
   const label = db.select().from(labels).where(eq(labels.id, labelId)).get();
   if (!label || label.boardId !== board.id) throw new Forbidden('Label not found.');
   const where = and(eq(cardLabels.cardId, cardId), eq(cardLabels.labelId, labelId));
@@ -110,7 +135,7 @@ export const toggleLabel = formAction(async (cardId: string, labelId: string) =>
 
 export const createLabel = formAction(async (boardId: string, form: FormData) => {
   'use server';
-  await requireBoard(boardId);
+  await requireBoardRole(boardId, 'member');
   const name = check(LabelName, field(form, 'name'));
   const color = check(Color, field(form, 'color'));
   const exists = db
@@ -120,6 +145,15 @@ export const createLabel = formAction(async (boardId: string, form: FormData) =>
     .get();
   if (exists) return { error: `There is already a label called "${name}".` };
   db.insert(labels).values({ id: newId(), boardId, name, color }).run();
+});
+
+// ---- comments ----
+
+export const addComment = formAction(async (cardId: string, form: FormData) => {
+  'use server';
+  const { user } = await requireCardRole(cardId, 'member');
+  const body = check(CommentBody, field(form, 'body'));
+  db.insert(comments).values({ id: newId(), cardId, userId: user.id, body }).run();
 });
 
 // ---- columns ----
@@ -138,7 +172,7 @@ function lastColumnPosition(boardId: string) {
 
 export const createColumn = formAction(async (boardId: string, form: FormData) => {
   'use server';
-  await requireBoard(boardId);
+  await requireBoardRole(boardId, 'member');
   db.insert(columns)
     .values({
       id: newId(),
@@ -152,7 +186,7 @@ export const createColumn = formAction(async (boardId: string, form: FormData) =
 
 export const updateColumn = formAction(async (columnId: string, form: FormData) => {
   'use server';
-  await requireColumn(columnId);
+  await requireColumnRole(columnId, 'member');
   const wip = check(WipLimit, field(form, 'wipLimit'));
   db.update(columns)
     .set({
@@ -171,7 +205,7 @@ export const updateColumn = formAction(async (columnId: string, form: FormData) 
  */
 export const deleteColumn = formAction(async (columnId: string, form: FormData) => {
   'use server';
-  const { board } = await requireColumn(columnId);
+  const { board } = await requireColumnRole(columnId, 'member');
   const inColumn = db
     .select({ id: cards.id })
     .from(cards)

@@ -9,6 +9,7 @@ export type Column = BoardData['columns'][number];
 /** What every part of the board page can reach without passing props down. */
 export type BoardContextValue = {
   board: Store<Board>;
+  canEdit: () => boolean;
   /** The cards in a column, in order. */
   cardsIn: (columnId: string) => Card[];
   openCard: (cardId: string) => void;
@@ -26,4 +27,13 @@ export function useBoard() {
 export function today() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+export function initials(name: string) {
+  return name
+    .split(/\s+/)
+    .map((part) => part[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
 }

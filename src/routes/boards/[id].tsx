@@ -19,6 +19,7 @@ export default function BoardPage(props: RouteProps<'/boards/:id'>) {
   const board = createProjection(() => getBoard(props.params.id!), null, { key: 'id' });
   const [search, setSearch] = useSearchParams();
 
+  const canEdit = () => board.role !== 'viewer';
   const cardsIn = (columnId: string) =>
     board.cards.filter((c) => c.columnId === columnId).sort(byPosition);
 
@@ -26,6 +27,7 @@ export default function BoardPage(props: RouteProps<'/boards/:id'>) {
     <BoardContext
       value={{
         board,
+        canEdit,
         cardsIn,
         openCard: (cardId) => setSearch({ card: cardId }),
       }}
@@ -37,14 +39,21 @@ export default function BoardPage(props: RouteProps<'/boards/:id'>) {
             <p class="crumbs">
               <a href="/workspaces">Workspaces</a> / <a href={`/workspaces/${board.board.workspaceId}`}>{board.board.workspaceName}</a> /
             </p>
-            <h1>{board.board.name}</h1>
+            <h1>
+              {board.board.name}
+              <Show when={!canEdit()}>
+                {' '}<span class="role role-viewer">read only</span>
+              </Show>
+            </h1>
           </div>
         </header>
         <div class="columns">
           <For each={[...board.columns].sort(byPosition)} keyed={(c) => c.id}>
             {(column) => <ColumnView column={column()} />}
           </For>
-          <NewColumn boardId={props.params.id!} />
+          <Show when={canEdit()}>
+            <NewColumn boardId={props.params.id!} />
+          </Show>
         </div>
         <Show when={search.card && board.cards.find((c) => c.id === search.card)}>
           <CardDialog cardId={String(search.card)} onClose={() => setSearch({ card: undefined })} />

@@ -9,6 +9,8 @@ export default {
     SESSION_SECRET: v.pipe(v.string(), v.minLength(32)),
     // Where the SQLite file lives. In Docker this sits on a volume.
     DATABASE_PATH: v.optional(v.string(), './data/shipboard.db'),
+    // The public address, used for invite links and the origin check.
+    APP_URL: v.optional(v.pipe(v.string(), v.url()), 'http://localhost:3000'),
   },
   client: {
     VITE_APP_NAME: v.optional(v.pipe(v.string(), v.minLength(1)), 'Shipboard'),

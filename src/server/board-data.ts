@@ -1,13 +1,24 @@
 import 'server-only';
-import { eq, inArray } from 'drizzle-orm';
+import { count, eq, inArray } from 'drizzle-orm';
 import { db } from './db';
-import { boards, cardLabels, cards, columns, labels, workspaces } from './schema';
+import {
+  boards,
+  cardLabels,
+  cards,
+  columns,
+  comments,
+  labels,
+  memberships,
+  users,
+  workspaces,
+  type Role,
+} from './schema';
 
 /**
  * Everything the board page shows, in a fixed number of queries no matter
  * how many cards there are (one per table, never one per card).
  */
-export function loadBoard(boardId: string) {
+export function loadBoard(boardId: string, role: Role) {
   const board = db
     .select({
       id: boards.id,
@@ -26,6 +37,7 @@ export function loadBoard(boardId: string) {
       id: cards.id,
       columnId: cards.columnId,
       title: cards.title,
+      assigneeId: cards.assigneeId,
       dueDate: cards.dueDate,
       position: cards.position,
       updatedAt: cards.updatedAt,
@@ -38,13 +50,24 @@ export function loadBoard(boardId: string) {
   const labelLinks = ids.length
     ? db.select().from(cardLabels).where(inArray(cardLabels.cardId, ids)).all()
     : [];
+  const commentCounts = ids.length
+    ? db
+        .select({ cardId: comments.cardId, n: count() })
+        .from(comments)
+        .where(inArray(comments.cardId, ids))
+        .groupBy(comments.cardId)
+        .all()
+    : [];
+
   const labelsOf = new Map<string, string[]>();
   for (const link of labelLinks) {
     labelsOf.set(link.cardId, [...(labelsOf.get(link.cardId) ?? []), link.labelId]);
   }
+  const commentsOf = new Map(commentCounts.map((c) => [c.cardId, c.n]));
 
   return {
     board,
+    role,
     columns: columnRows.map((c) => ({
       id: c.id,
       name: c.name,
@@ -57,12 +80,20 @@ export function loadBoard(boardId: string) {
       ...c,
       updatedAt: c.updatedAt.getTime(),
       labelIds: labelsOf.get(c.id) ?? [],
+      comments: commentsOf.get(c.id) ?? 0,
     })),
     labels: db
       .select({ id: labels.id, name: labels.name, color: labels.color })
       .from(labels)
       .where(eq(labels.boardId, boardId))
       .orderBy(labels.name)
+      .all(),
+    members: db
+      .select({ id: users.id, name: users.name, role: memberships.role })
+      .from(memberships)
+      .innerJoin(users, eq(users.id, memberships.userId))
+      .where(eq(memberships.workspaceId, board.workspaceId))
+      .orderBy(users.name)
       .all(),
   };
 }

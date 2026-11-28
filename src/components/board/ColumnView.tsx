@@ -28,9 +28,11 @@ export default function ColumnView(props: { column: Column }) {
           {count()}
           <Show when={props.column.wipLimit}>/{props.column.wipLimit}</Show>
         </span>
-        <button class="icon" type="button" aria-label={`Edit column ${props.column.name}`} onClick={() => setEditing(true)}>
-          ⋯
-        </button>
+        <Show when={ctx.canEdit()}>
+          <button class="icon" type="button" aria-label={`Edit column ${props.column.name}`} onClick={() => setEditing(true)}>
+            ⋯
+          </button>
+        </Show>
       </header>
       <Show when={overLimit()}>
         <p class="limit-warning" role="status">Over the limit of {props.column.wipLimit}: finish something first.</p>
@@ -42,15 +44,17 @@ export default function ColumnView(props: { column: Column }) {
         </For>
       </ol>
 
-      <form class="add-card" action={createCard.with(props.column.id)} method="post">
-        <input ref={titleInput} name="title" placeholder="+ Add a card" required maxlength={200} aria-label={`New card in ${props.column.name}`} />
-        <Show when={busy()}>
-          <span class="muted small">Adding…</span>
-        </Show>
-        <Show when={error()}>
-          <p class="error" role="alert">{error()}</p>
-        </Show>
-      </form>
+      <Show when={ctx.canEdit()}>
+        <form class="add-card" action={createCard.with(props.column.id)} method="post">
+          <input ref={titleInput} name="title" placeholder="+ Add a card" required maxlength={200} aria-label={`New card in ${props.column.name}`} />
+          <Show when={busy()}>
+            <span class="muted small">Adding…</span>
+          </Show>
+          <Show when={error()}>
+            <p class="error" role="alert">{error()}</p>
+          </Show>
+        </form>
+      </Show>
 
       <Show when={editing()}>
         <ColumnSettings column={props.column} onClose={() => setEditing(false)} />

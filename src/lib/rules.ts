@@ -18,10 +18,12 @@ export const Login = v.object({
   password: v.pipe(v.string(), v.minLength(1, 'Please enter your password.')),
 });
 
+export const WorkspaceName = name(60);
 export const BoardName = name(60);
 export const ColumnName = name(30);
 export const CardTitle = name(200);
 export const LabelName = name(24);
+export const CommentBody = name(2000);
 export const Description = v.pipe(v.string(), v.maxLength(5000));
 
 export const Color = v.pipe(v.string(), v.regex(/^#[0-9A-Fa-f]{6}$/, 'Pick a colour.'));
@@ -34,6 +36,8 @@ export const WipLimit = v.union([
   v.pipe(v.string(), v.toNumber(), v.integer(), v.minValue(1, 'At least 1.'), v.maxValue(99)),
 ]);
 export const Template = v.picklist(Object.keys(TEMPLATES) as TemplateId[]);
+export const Role = v.picklist(['owner', 'member', 'viewer']);
+export const InviteRole = v.picklist(['member', 'viewer']);
 
 /** Parse or throw one readable message (the first problem found). */
 export function check<S extends v.GenericSchema>(schema: S, input: unknown): v.InferOutput<S> {
