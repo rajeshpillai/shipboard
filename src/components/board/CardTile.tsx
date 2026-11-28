@@ -1,0 +1,27 @@
+import { For, Show } from 'solid-js';
+import { today, useBoard, type Card } from './context';
+
+export default function CardTile(props: { card: Card }) {
+  const ctx = useBoard();
+  const labels = () => ctx.board.labels.filter((l) => props.card.labelIds.includes(l.id));
+  const isDone = () => ctx.board.columns.find((c) => c.id === props.card.columnId)?.isDone ?? false;
+  const overdue = () => !!props.card.dueDate && props.card.dueDate < today() && !isDone();
+
+  return (
+    <li class="card-tile" data-card-id={props.card.id}>
+      <div class="card-open">
+        <Show when={labels().length}>
+          <span class="chips">
+            <For each={labels()}>{(l) => <span class="chip" style={{ background: l.color }}>{l.name}</span>}</For>
+          </span>
+        </Show>
+        <span class="card-title">{props.card.title}</span>
+        <span class="card-meta">
+          <Show when={props.card.dueDate}>
+            <span class={{ due: true, overdue: overdue() }}>{overdue() ? 'Overdue · ' : 'Due '}{props.card.dueDate}</span>
+          </Show>
+        </span>
+      </div>
+    </li>
+  );
+}

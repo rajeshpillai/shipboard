@@ -1,0 +1,28 @@
+import { createContext, useContext } from 'solid-js';
+import type { Store } from 'solid-js';
+import type { BoardData } from '../../lib/sample';
+
+export type Board = BoardData;
+export type Card = BoardData['cards'][number];
+export type Column = BoardData['columns'][number];
+
+/** What every part of the board page can reach without passing props down. */
+export type BoardContextValue = {
+  board: Store<Board>;
+  /** The cards in a column, in order. */
+  cardsIn: (columnId: string) => Card[];
+};
+
+export const BoardContext = createContext<BoardContextValue>();
+
+export function useBoard() {
+  const ctx = useContext(BoardContext);
+  if (!ctx) throw new Error('useBoard: no board on this page');
+  return ctx;
+}
+
+/** Today's date as 'YYYY-MM-DD' in the viewer's own time zone. */
+export function today() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
