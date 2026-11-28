@@ -1,0 +1,9 @@
+# Caddy gets and renews the HTTPS certificate for DOMAIN by itself,
+# redirects http:// to https://, and passes requests to the app.
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy app:3000 {
+		# Live board updates are long-lived responses: send each piece at once.
+		flush_interval -1
+	}
+}

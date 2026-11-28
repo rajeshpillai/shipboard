@@ -1,0 +1,33 @@
+# Shipboard on one server: the app, and Caddy in front for HTTPS.
+#   cd deploy && cp .env.example .env   (fill it in)
+#   docker compose up -d --build
+services:
+  app:
+    build: ..
+    restart: unless-stopped
+    environment:
+      SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in deploy/.env}
+      APP_URL: https://${DOMAIN:?set DOMAIN in deploy/.env}
+    volumes:
+      - shipboard-data:/data # the SQLite database and its backups
+    # No ports: only Caddy can reach the app, on the private network.
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data # HTTPS certificates: keep them between restarts
+    depends_on:
+      app:
+        condition: service_healthy
+
+volumes:
+  shipboard-data:
+  caddy-data:
