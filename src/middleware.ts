@@ -1,19 +1,17 @@
-// The server middleware chain (wired via `start.middleware` in
-// vite.config.ts). Each function is `(event, next) => Response`: the request
-// is `event.request`, and `next()` takes no arguments — assign
-// `event.request` before calling it to hand a different request downstream.
-// Per-request render inputs (`event.nonce`, `event.renderMode`) go on the
-// event before `next()` too, since the page render runs inside it. The chain
-// fronts every request the server dispatches — page renders, server function
-// calls, and API routes alike — and runs inside the request-event scope, so
-// getRequestEvent() and the session helpers work here exactly as in
-// application code.
+// Code that runs for EVERY request (pages, server functions, API routes),
+// in order, before and after the app answers it.
 import type { StartMiddleware } from '@solidjs/vite-plugin';
 import { createAPIHandler } from 'filesystem-routing/api';
 import routes from 'virtual:file-routes';
 
-// createAPIHandler serves the GET/POST/... exports of route modules
-// (see src/routes/api) and passes everything else down the chain. It takes
-// the request event directly and hands that same event to the handler, with
-// the matched params written onto it.
-export default [createAPIHandler(routes)] satisfies StartMiddleware[];
+/** A few headers that make the browser stricter with our pages. */
+const securityHeaders: StartMiddleware = async (_event, next) => {
+  const response = await next();
+  response.headers.set('x-content-type-options', 'nosniff'); // no guessing file types
+  response.headers.set('referrer-policy', 'same-origin'); // invite links don't leak to other sites
+  response.headers.set('x-frame-options', 'DENY'); // nobody can put us in an iframe
+  return response;
+};
+
+// createAPIHandler answers the GET/POST exports in src/routes/api.
+export default [securityHeaders, createAPIHandler(routes)] satisfies StartMiddleware[];

@@ -7,6 +7,17 @@ import { TEMPLATES, type TemplateId } from './templates';
 const name = (max: number) =>
   v.pipe(v.string(), v.trim(), v.minLength(1, 'Please fill this in.'), v.maxLength(max, `At most ${max} characters.`));
 
+export const Signup = v.object({
+  name: name(60),
+  email: v.pipe(v.string(), v.trim(), v.toLowerCase(), v.email('That email looks wrong.')),
+  password: v.pipe(v.string(), v.minLength(10, 'Use at least 10 characters.'), v.maxLength(200)),
+});
+
+export const Login = v.object({
+  email: v.pipe(v.string(), v.trim(), v.toLowerCase(), v.email('That email looks wrong.')),
+  password: v.pipe(v.string(), v.minLength(1, 'Please enter your password.')),
+});
+
 export const BoardName = name(60);
 export const ColumnName = name(30);
 export const CardTitle = name(200);

@@ -1,5 +1,5 @@
 // The board, and every change you can make to it.
-// Each one checks that the thing exists.
+// Each one checks that you're logged in and that the thing exists.
 import { formAction, query } from '@solidjs/router';
 import { and, asc, desc, eq } from 'drizzle-orm';
 import { db } from '../server/db';

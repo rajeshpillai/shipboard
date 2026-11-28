@@ -1,6 +1,7 @@
 import { Title } from '@solidjs/meta';
-import { Errored, Loading } from 'solid-js';
+import { Errored, Loading, Show, createMemo } from 'solid-js';
 import { env } from 'virtual:solid-env/client';
+import { getMe, logout } from './lib/auth';
 import { useIsRouting } from '@solidjs/router';
 import { Router } from './router';
 import './App.css';
@@ -34,6 +35,7 @@ export default function App() {
 }
 
 function TopBar() {
+  const me = createMemo(() => getMe());
   // True while the next page and its data load: a thin bar shows the wait.
   const isRouting = useIsRouting();
   return (
@@ -42,9 +44,27 @@ function TopBar() {
       <a class="brand" href="/">
         <span class="brand-mark" aria-hidden="true">▦</span> Shipboard
       </a>
-      <nav class="topbar-links">
-        <a href="/workspaces">Workspaces</a>
-      </nav>
+      <Loading>
+        <Show
+          when={me()}
+          fallback={
+            <nav class="topbar-links">
+              <a href="/login">Log in</a>
+              <a class="button" href="/signup">Sign up</a>
+            </nav>
+          }
+        >
+          {(user) => (
+            <nav class="topbar-links">
+              <a href="/workspaces">Workspaces</a>
+              <span class="muted">{user().name}</span>
+              <form action={logout} method="post">
+                <button class="link" type="submit">Log out</button>
+              </form>
+            </nav>
+          )}
+        </Show>
+      </Loading>
     </header>
   );
 }

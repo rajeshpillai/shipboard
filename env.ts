@@ -5,6 +5,8 @@ import * as v from 'valibot';
 // prefix and are baked in at build time, so never put secrets there.
 export default {
   server: {
+    // Signs the session cookie. Generate one: `openssl rand -base64 32`.
+    SESSION_SECRET: v.pipe(v.string(), v.minLength(32)),
     // Where the SQLite file lives. In Docker this sits on a volume.
     DATABASE_PATH: v.optional(v.string(), './data/shipboard.db'),
   },

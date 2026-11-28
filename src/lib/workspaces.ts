@@ -4,7 +4,7 @@ import { redirect } from '@solidjs/web';
 import { eq } from 'drizzle-orm';
 import { db } from '../server/db';
 import { newId } from '../server/crypto';
-import { Forbidden } from '../server/access';
+import { Forbidden, requireUser } from '../server/access';
 import { boards, columns, labels, workspaces } from '../server/schema';
 import { between } from './position';
 import { BoardName, Template, check, field } from './rules';
@@ -18,6 +18,7 @@ const STARTER_LABELS = [
 
 export const getWorkspaces = query(async () => {
   'use server';
+  await requireUser();
   return db
     .select({ id: workspaces.id, name: workspaces.name })
     .from(workspaces)
@@ -27,6 +28,7 @@ export const getWorkspaces = query(async () => {
 
 export const getWorkspace = query(async (workspaceId: string) => {
   'use server';
+  await requireUser();
   const workspace = db.select().from(workspaces).where(eq(workspaces.id, workspaceId)).get();
   if (!workspace) throw new Forbidden('Workspace not found.');
   const boardList = db
@@ -40,6 +42,7 @@ export const getWorkspace = query(async (workspaceId: string) => {
 
 export const createBoard = formAction(async (workspaceId: string, form: FormData) => {
   'use server';
+  await requireUser();
   const name = check(BoardName, field(form, 'name'));
   const template = check(Template, field(form, 'template') || 'simple');
   const id = newId();

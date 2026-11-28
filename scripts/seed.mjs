@@ -1,7 +1,7 @@
-// Demo data: one workspace with one board.
+// Demo data: four people, one workspace with one board.
 //   npm run seed      (creates the database if needed; refuses to run twice)
-// All names and data are made up.
-import { randomBytes } from 'node:crypto';
+// Everyone's password is "shipboard-demo". All names and data are made up.
+import { argon2Sync, randomBytes } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import Database from 'better-sqlite3';
@@ -14,15 +14,24 @@ const sqlite = new Database(path);
 sqlite.pragma('foreign_keys = ON');
 migrate(drizzle(sqlite), { migrationsFolder: './drizzle' });
 
-if (sqlite.prepare("select 1 from workspaces where name = 'Acme product team'").get()) {
+if (sqlite.prepare("select 1 from users where email = 'asha@example.com'").get()) {
   console.log('demo data is already there');
   process.exit(0);
 }
 
 const id = () => randomBytes(9).toString('base64url');
 const dayOffset = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+// The same format as src/server/password.ts.
+function hash(password) {
+  const salt = randomBytes(16);
+  const key = argon2Sync('argon2id', { message: password, nonce: salt, memory: 19456, passes: 2, parallelism: 1, tagLength: 32 });
+  return ['argon2id', salt.toString('base64url'), key.toString('base64url')].join('$');
+}
+const passwordHash = hash('shipboard-demo');
+const people = ['Asha', 'Bilal', 'Chen', 'Divya'].map((name) => ({ id: id(), name, email: `${name.toLowerCase()}@example.com` }));
 
 const insert = {
+  user: sqlite.prepare('insert into users (id, email, name, password_hash) values (?, ?, ?, ?)'),
   workspace: sqlite.prepare('insert into workspaces (id, name) values (?, ?)'),
   board: sqlite.prepare('insert into boards (id, workspace_id, name, template) values (?, ?, ?, ?)'),
   column: sqlite.prepare('insert into columns (id, board_id, name, color, position, is_done, wip_limit) values (?, ?, ?, ?, ?, ?, ?)'),
@@ -32,6 +41,7 @@ const insert = {
 };
 
 sqlite.transaction(() => {
+  for (const p of people) insert.user.run(p.id, p.email, p.name, passwordHash);
   const ws = id();
   insert.workspace.run(ws, 'Acme product team');
 
@@ -71,4 +81,4 @@ sqlite.transaction(() => {
   }
 })();
 
-console.log('demo data added: open http://localhost:3000/workspaces');
+console.log('demo data added: log in as asha@example.com / shipboard-demo');
