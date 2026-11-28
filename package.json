@@ -9,7 +9,10 @@
     "start": "node --env-file-if-exists=.env dist/server/node.js",
     "serve": "vite preview",
     "test": "vitest",
-    "lint": "oxlint src"
+    "lint": "oxlint src",
+    "db:generate": "drizzle-kit generate",
+    "db:studio": "drizzle-kit studio",
+    "seed": "node --env-file-if-exists=.env scripts/seed.mjs"
   },
   "license": "MIT",
   "devDependencies": {
@@ -17,7 +20,9 @@
     "@solidjs/testing-library": "^1.0.0-rc.2",
     "@solidjs/vite-plugin": "^3.0.0",
     "@testing-library/jest-dom": "^7.0.0",
+    "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^26.6.6",
+    "drizzle-kit": "^0.31.11",
     "eslint-plugin-solid": "~0.20.0",
     "filesystem-routing": "0.5.0",
     "jsdom": "^31.0.0",
@@ -30,7 +35,15 @@
     "@solidjs/meta": "^2.0.0",
     "@solidjs/router": "^2.0.0",
     "@solidjs/web": "^2.0.0",
+    "better-sqlite3": "^13.2.0",
+    "drizzle-orm": "^0.45.4",
     "solid-js": "^2.0.0",
     "valibot": "^1.4.2"
+  },
+  "allowScripts": {
+    "esbuild@0.18.20": true,
+    "esbuild@0.25.12": true,
+    "esbuild@0.28.2": true,
+    "better-sqlite3@13.2.0": true
   }
 }

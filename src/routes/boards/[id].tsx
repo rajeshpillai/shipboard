@@ -1,16 +1,21 @@
 import { Title } from '@solidjs/meta';
-import type { RouteProps } from '@solidjs/router';
+import type { RouteDefinition, RouteProps } from '@solidjs/router';
 import { For, createProjection } from 'solid-js';
 import { BoardContext } from '../../components/board/context';
 import ColumnView from '../../components/board/ColumnView';
-import { getSampleBoard } from '../../lib/sample';
+import { getBoard } from '../../lib/boards';
 import { byPosition } from '../../lib/position';
 
-// The file name is the address: this page answers /boards/website.
+// preload starts loading the board as soon as navigation begins,
+// at the same time as the page's code, instead of after it.
+export const route = {
+  preload: ({ params }) => void getBoard(params.id!),
+} satisfies RouteDefinition;
+
 export default function BoardPage(props: RouteProps<'/boards/:id'>) {
-  // A store made from the board. Later the same line will load it from the
-  // server instead; nothing below it will need to change.
-  const board = createProjection(() => getSampleBoard(props.params.id!), null, { key: 'id' });
+  // A store that follows the server's board. `key: 'id'` keeps each card the
+  // same object between loads, so only what changed is redrawn.
+  const board = createProjection(() => getBoard(props.params.id!), null, { key: 'id' });
 
   const cardsIn = (columnId: string) =>
     board.cards.filter((c) => c.columnId === columnId).sort(byPosition);
@@ -21,7 +26,9 @@ export default function BoardPage(props: RouteProps<'/boards/:id'>) {
         <Title>{`${board.board.name} - Shipboard`}</Title>
         <header class="board-head">
           <div>
-            <p class="crumbs">{board.board.workspaceName} /</p>
+            <p class="crumbs">
+              <a href="/workspaces">Workspaces</a> / <a href={`/workspaces/${board.board.workspaceId}`}>{board.board.workspaceName}</a> /
+            </p>
             <h1>{board.board.name}</h1>
           </div>
         </header>

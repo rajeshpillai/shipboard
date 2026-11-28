@@ -14,7 +14,7 @@ export default function NotFound() {
       <Title>Not found - Shipboard</Title>
       <h1>Page not found</h1>
       <p>
-        <a href="/">Back to the home page</a>
+        <a href="/workspaces">Back to your workspaces</a>
       </p>
     </main>
   );

@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'solid-js';
 import type { Store } from 'solid-js';
-import type { BoardData } from '../../lib/sample';
+import type { BoardData } from '../../server/board-data';
 
 export type Board = BoardData;
 export type Card = BoardData['cards'][number];

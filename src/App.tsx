@@ -1,6 +1,7 @@
 import { Title } from '@solidjs/meta';
-import { Errored } from 'solid-js';
+import { Errored, Loading } from 'solid-js';
 import { env } from 'virtual:solid-env/client';
+import { useIsRouting } from '@solidjs/router';
 import { Router } from './router';
 import './App.css';
 
@@ -12,11 +13,7 @@ export default function App() {
       {(props) => (
         <>
           <Title>{env.VITE_APP_NAME}</Title>
-          <header class="topbar">
-            <a class="brand" href="/">
-              <span class="brand-mark" aria-hidden="true">▦</span> Shipboard
-            </a>
-          </header>
+          <TopBar />
           <Errored
             fallback={(err, reset) => (
               <main class="page narrow">
@@ -26,10 +23,28 @@ export default function App() {
               </main>
             )}
           >
-            {props.children}
+            <Loading fallback={<main class="page"><p class="muted">Loading…</p></main>}>
+              {props.children}
+            </Loading>
           </Errored>
         </>
       )}
     </Router>
+  );
+}
+
+function TopBar() {
+  // True while the next page and its data load: a thin bar shows the wait.
+  const isRouting = useIsRouting();
+  return (
+    <header class="topbar">
+      <div class={{ 'route-progress': true, active: isRouting() }} aria-hidden="true" />
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">▦</span> Shipboard
+      </a>
+      <nav class="topbar-links">
+        <a href="/workspaces">Workspaces</a>
+      </nav>
+    </header>
   );
 }

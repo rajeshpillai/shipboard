@@ -9,7 +9,7 @@ export default function Home() {
         Boards with the stages <em>your</em> project needs.
       </p>
       <p class="actions">
-        <a class="button" href="/boards/website">Open the sample board</a>
+        <a class="button" href="/workspaces">Open the workspaces</a>
       </p>
     </main>
   );

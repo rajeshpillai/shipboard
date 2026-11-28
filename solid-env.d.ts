@@ -20,6 +20,7 @@ declare module 'virtual:solid-env/server' {
     ? O
     : string;
   const env: {
+    readonly "DATABASE_PATH": __Out<__Schema["server"]["DATABASE_PATH"]>;
     readonly "VITE_APP_NAME": __Out<__Schema["client"]["VITE_APP_NAME"]>;
   };
   export { env };
