@@ -12,6 +12,11 @@ export default function CardTile(props: { card: Card }) {
     <li
       class="card-tile"
       data-card-id={props.card.id}
+      draggable={ctx.canEdit() ? 'true' : 'false'}
+      onDragStart={(e) => {
+        e.dataTransfer?.setData('application/x-shipboard-card', props.card.id);
+        if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+      }}
     >
       <button type="button" class="card-open" onClick={() => ctx.openCard(props.card.id)}>
         <Show when={labels().length}>

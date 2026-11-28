@@ -1,5 +1,6 @@
 import { For, Loading, Show, createMemo, onSettled } from 'solid-js';
 import { addComment, createLabel, deleteCard, getCard, toggleLabel, updateCard } from '../../lib/boards';
+import { byPosition } from '../../lib/position';
 import { COLORS } from '../../lib/templates';
 import { useBusy, useClearOnSubmit, useFormError } from '../forms';
 import { useBoard } from './context';
@@ -24,10 +25,14 @@ export default function CardDialog(props: { cardId: string; onClose: () => void 
   deleteCard.onSettled(() => dialog?.close());
   useClearOnSubmit(addComment, () => commentBox);
 
+  const columnsInOrder = () => [...ctx.board.columns].sort(byPosition);
+
   return (
     <dialog ref={dialog} class="dialog wide" onClose={() => props.onClose()} aria-label="Card">
       <Loading fallback={<p class="muted">Loading card…</p>}>
         <form class="stack" action={updateCard.with(props.cardId)} method="post">
+          {/* The version we started from: the server refuses to save over a newer one. */}
+          <input type="hidden" name="seen" value={detail().updatedAt} />
           <input class="title-input" name="title" defaultValue={detail().title} required maxlength={200} aria-label="Title" disabled={!ctx.canEdit()} />
           <div class="grid-2">
             <label>
@@ -92,6 +97,20 @@ export default function CardDialog(props: { cardId: string; onClose: () => void 
             </Show>
           </Show>
         </section>
+
+        <Show when={ctx.canEdit()}>
+          <section class="row">
+            <label>
+              Move to{' '}
+              <select
+                value={summary().columnId}
+                onChange={(e) => ctx.moveCard(props.cardId, e.currentTarget.value, null, null)}
+              >
+                <For each={columnsInOrder()}>{(c) => <option value={c.id}>{c.name}</option>}</For>
+              </select>
+            </label>
+          </section>
+        </Show>
 
         <section class="stack">
           <h3>Comments</h3>

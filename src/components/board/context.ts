@@ -10,9 +10,15 @@ export type Column = BoardData['columns'][number];
 export type BoardContextValue = {
   board: Store<Board>;
   canEdit: () => boolean;
-  /** The cards in a column, in order. */
+  me: () => string | undefined;
+  /** The cards to show in a column, after the filters, in order. */
+  visibleCards: (columnId: string) => Card[];
+  /** All cards in a column (for the count and the WIP limit). */
   cardsIn: (columnId: string) => Card[];
   openCard: (cardId: string) => void;
+  /** Move a card (optimistically), between two neighbours. */
+  moveCard: (cardId: string, columnId: string, afterId: string | null, beforeId: string | null) => void;
+  moveColumn: (columnId: string, afterId: string | null, beforeId: string | null) => void;
 };
 
 export const BoardContext = createContext<BoardContextValue>();

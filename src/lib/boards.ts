@@ -1,7 +1,7 @@
-// The board, and every change you can make to it.
-// Each write checks your role first.
-import { formAction, query } from '@solidjs/router';
-import { and, asc, desc, eq } from 'drizzle-orm';
+// The board: a live feed of everything on it, and every change you can make.
+// Each write checks your role first, then tells the board's watchers.
+import { formAction, liveQuery, query } from '@solidjs/router';
+import { and, asc, desc, eq, gt } from 'drizzle-orm';
 import { db } from '../server/db';
 import { newId } from '../server/crypto';
 import {
@@ -12,6 +12,7 @@ import {
   roleIn,
 } from '../server/access';
 import { loadBoard } from '../server/board-data';
+import { boardChanged, watchBoard } from '../server/events';
 import { cardLabels, cards, columns, comments, labels, users } from '../server/schema';
 import { between } from './position';
 import {
@@ -29,10 +30,20 @@ import {
 
 // ---- reading ----
 
-export const getBoard = query(async (boardId: string) => {
+/**
+ * The board, live. It yields the current board now, then again every time
+ * anyone changes it. The router keeps one connection per board and
+ * reconnects by itself if the network drops.
+ */
+export const getBoard = liveQuery(async function* (boardId: string) {
   'use server';
   const { role } = await requireBoardRole(boardId, 'viewer');
-  return loadBoard(boardId, role);
+  yield loadBoard(boardId, role);
+  for await (const _ of watchBoard(boardId)) {
+    // Check again on every change: you may have been removed meanwhile.
+    const now = await requireBoardRole(boardId, 'viewer');
+    yield loadBoard(boardId, now.role);
+  }
 }, 'board');
 
 export const getCard = query(async (cardId: string) => {
@@ -85,6 +96,7 @@ export const createCard = formAction(async (columnId: string, form: FormData) =>
       position: between(lastCardPosition(columnId), null),
     })
     .run();
+  boardChanged(board.id);
 });
 
 export type SaveResult = { ok: true } | { ok: false; error: string };
@@ -92,7 +104,15 @@ export type SaveResult = { ok: true } | { ok: false; error: string };
 export const updateCard = formAction(
   async (cardId: string, form: FormData): Promise<SaveResult> => {
     'use server';
-    const { board } = await requireCardRole(cardId, 'member');
+    const { board, card } = await requireCardRole(cardId, 'member');
+    // Did someone else save this card after you opened it?
+    const seen = Number(field(form, 'seen'));
+    if (card.updatedAt.getTime() > seen) {
+      return {
+        ok: false,
+        error: 'Someone else changed this card while you were editing. Check their version, then save again.',
+      };
+    }
     const assigneeId = field(form, 'assigneeId') || null;
     if (assigneeId && !roleIn(board.workspaceId, assigneeId)) {
       throw new Forbidden('That person is not in this workspace.');
@@ -108,15 +128,61 @@ export const updateCard = formAction(
       })
       .where(eq(cards.id, cardId))
       .run();
+    boardChanged(board.id);
     return { ok: true };
   },
 );
 
 export const deleteCard = formAction(async (cardId: string) => {
   'use server';
-  await requireCardRole(cardId, 'member');
+  const { board } = await requireCardRole(cardId, 'member');
   db.delete(cards).where(eq(cards.id, cardId)).run();
+  boardChanged(board.id);
 });
+
+/**
+ * Move a card into `columnId`, between two neighbours (null = the end).
+ * The server works out the new position from the neighbours' real
+ * positions, so two people moving cards at once can't corrupt the order.
+ */
+export async function moveCard(
+  cardId: string,
+  columnId: string,
+  afterId: string | null,
+  beforeId: string | null,
+) {
+  'use server';
+  const { board } = await requireCardRole(cardId, 'member');
+  const column = db.select().from(columns).where(eq(columns.id, columnId)).get();
+  if (!column || column.boardId !== board.id) throw new Forbidden('Column not found.');
+  const positionOf = (id: string | null) =>
+    id
+      ? (db
+          .select({ position: cards.position })
+          .from(cards)
+          .where(and(eq(cards.id, id), eq(cards.columnId, columnId)))
+          .get()?.position ?? null)
+      : null;
+  let lo = positionOf(afterId);
+  let hi = positionOf(beforeId);
+  // A neighbour moved meanwhile? Fall back to the real neighbours.
+  if (afterId && lo === null) lo = lastCardPosition(columnId);
+  if (lo !== null && hi !== null && lo >= hi) {
+    hi =
+      db
+        .select({ position: cards.position })
+        .from(cards)
+        .where(and(eq(cards.columnId, columnId), gt(cards.position, lo)))
+        .orderBy(asc(cards.position))
+        .limit(1)
+        .get()?.position ?? null;
+  }
+  db.update(cards)
+    .set({ columnId, position: between(lo, hi), updatedAt: new Date() })
+    .where(eq(cards.id, cardId))
+    .run();
+  boardChanged(board.id);
+}
 
 // ---- labels ----
 
@@ -131,6 +197,7 @@ export const toggleLabel = formAction(async (cardId: string, labelId: string) =>
   } else {
     db.insert(cardLabels).values({ cardId, labelId }).run();
   }
+  boardChanged(board.id);
 });
 
 export const createLabel = formAction(async (boardId: string, form: FormData) => {
@@ -145,15 +212,17 @@ export const createLabel = formAction(async (boardId: string, form: FormData) =>
     .get();
   if (exists) return { error: `There is already a label called "${name}".` };
   db.insert(labels).values({ id: newId(), boardId, name, color }).run();
+  boardChanged(boardId);
 });
 
 // ---- comments ----
 
 export const addComment = formAction(async (cardId: string, form: FormData) => {
   'use server';
-  const { user } = await requireCardRole(cardId, 'member');
+  const { user, board } = await requireCardRole(cardId, 'member');
   const body = check(CommentBody, field(form, 'body'));
   db.insert(comments).values({ id: newId(), cardId, userId: user.id, body }).run();
+  boardChanged(board.id);
 });
 
 // ---- columns ----
@@ -182,11 +251,12 @@ export const createColumn = formAction(async (boardId: string, form: FormData) =
       position: between(lastColumnPosition(boardId), null),
     })
     .run();
+  boardChanged(boardId);
 });
 
 export const updateColumn = formAction(async (columnId: string, form: FormData) => {
   'use server';
-  await requireColumnRole(columnId, 'member');
+  const { board } = await requireColumnRole(columnId, 'member');
   const wip = check(WipLimit, field(form, 'wipLimit'));
   db.update(columns)
     .set({
@@ -197,7 +267,34 @@ export const updateColumn = formAction(async (columnId: string, form: FormData) 
     })
     .where(eq(columns.id, columnId))
     .run();
+  boardChanged(board.id);
 });
+
+/** Move a column between two others (null = the end), like moveCard. */
+export async function moveColumn(columnId: string, afterId: string | null, beforeId: string | null) {
+  'use server';
+  const { board } = await requireColumnRole(columnId, 'member');
+  const positionOf = (id: string | null) =>
+    id
+      ? (db
+          .select({ position: columns.position })
+          .from(columns)
+          .where(and(eq(columns.id, id), eq(columns.boardId, board.id)))
+          .get()?.position ?? null)
+      : null;
+  let lo = positionOf(afterId);
+  let hi = positionOf(beforeId);
+  // Neighbours out of date (someone else moved them)? Go to the end.
+  if (lo !== null && hi !== null && lo >= hi) {
+    lo = lastColumnPosition(board.id);
+    hi = null;
+  }
+  db.update(columns)
+    .set({ position: between(lo, hi) })
+    .where(eq(columns.id, columnId))
+    .run();
+  boardChanged(board.id);
+}
 
 /**
  * Delete a column. Its cards are never deleted silently: they move to the
@@ -229,4 +326,5 @@ export const deleteColumn = formAction(async (columnId: string, form: FormData) 
   } else {
     db.delete(columns).where(eq(columns.id, columnId)).run();
   }
+  boardChanged(board.id);
 });
